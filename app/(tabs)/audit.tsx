@@ -1,5 +1,5 @@
 /**
- * Audit Log Screen - View all configuration changes
+ * Audit Log Screen - Redesigned with better visual hierarchy
  */
 
 import { useEffect, useState, useCallback } from "react";
@@ -7,22 +7,21 @@ import {
   FlatList,
   View,
   Text,
-  Pressable,
   RefreshControl,
-  TextInput,
   ActivityIndicator,
 } from "react-native";
 import { ScreenContainer } from "@/components/screen-container";
+import { TextInput } from "@/components/text-input";
 import { useConfig } from "@/lib/config-context";
 import { useColors } from "@/hooks/use-colors";
 import { AuditLog } from "@/shared/types";
-import * as Haptics from "expo-haptics";
+import { SPACING, TYPOGRAPHY, SCREEN_PADDING, RADIUS, SHADOWS, COLORS } from "@/lib/design-tokens";
 
 const ACTION_COLORS: Record<string, string> = {
-  create: "#22C55E",
-  update: "#3B82F6",
-  rollback: "#F59E0B",
-  delete: "#EF4444",
+  create: COLORS.success,
+  update: COLORS.info,
+  rollback: COLORS.warning,
+  delete: COLORS.error,
 };
 
 export default function AuditScreen() {
@@ -54,111 +53,288 @@ export default function AuditScreen() {
   });
 
   const renderAuditItem = ({ item }: { item: AuditLog }) => (
-    <Pressable
-      style={({ pressed }) => [
-        {
-          backgroundColor: colors.surface,
-          borderRadius: 12,
-          marginHorizontal: 16,
-          marginVertical: 8,
-          padding: 16,
-          borderWidth: 1,
-          borderColor: colors.border,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
+    <View
+      style={{
+        marginHorizontal: SCREEN_PADDING,
+        marginVertical: SPACING.md,
+        borderRadius: RADIUS.md,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        overflow: "hidden",
+        ...SHADOWS.card,
+      }}
     >
-      <View className="flex-row items-center justify-between mb-2">
-        <View className="flex-1">
-          <Text className="text-lg font-semibold text-foreground">{item.service}</Text>
-          <Text className="text-sm text-muted">{item.key}</Text>
-        </View>
+      {/* Accent Bar */}
+      <View
+        style={{
+          height: 4,
+          backgroundColor: ACTION_COLORS[item.action] || COLORS.primary,
+        }}
+      />
+
+      {/* Content */}
+      <View style={{ padding: SPACING.lg }}>
+        {/* Header: Service + Action Badge */}
         <View
           style={{
-            backgroundColor: ACTION_COLORS[item.action] || colors.primary,
-            paddingHorizontal: 8,
-            paddingVertical: 4,
-            borderRadius: 6,
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: SPACING.md,
           }}
         >
-          <Text className="text-xs font-semibold text-white">{item.action.toUpperCase()}</Text>
+          <View style={{ flex: 1 }}>
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.cardTitle.fontSize,
+                fontWeight: TYPOGRAPHY.cardTitle.fontWeight,
+                color: colors.foreground,
+              }}
+              numberOfLines={1}
+            >
+              {item.service}
+            </Text>
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.label.fontSize,
+                fontWeight: TYPOGRAPHY.label.fontWeight,
+                color: colors.muted,
+                marginTop: SPACING.xs,
+              }}
+              numberOfLines={1}
+            >
+              {item.key}
+            </Text>
+          </View>
+          <View
+            style={{
+              backgroundColor: ACTION_COLORS[item.action] || COLORS.primary,
+              paddingHorizontal: SPACING.md,
+              paddingVertical: SPACING.xs,
+              borderRadius: RADIUS.full,
+              marginLeft: SPACING.md,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.meta.fontSize,
+                fontWeight: "600",
+                color: "#ffffff",
+              }}
+            >
+              {item.action.toUpperCase()}
+            </Text>
+          </View>
+        </View>
+
+        {/* Value Changes */}
+        <View
+          style={{
+            backgroundColor: colors.background,
+            borderRadius: RADIUS.sm,
+            padding: SPACING.md,
+            marginBottom: SPACING.md,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+        >
+          <View style={{ marginBottom: SPACING.md }}>
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.label.fontSize,
+                fontWeight: TYPOGRAPHY.label.fontWeight,
+                color: colors.muted,
+                marginBottom: SPACING.xs,
+              }}
+            >
+              Old Value
+            </Text>
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.body.fontSize,
+                fontWeight: "500",
+                color: colors.foreground,
+                fontFamily: "Courier New",
+              }}
+            >
+              {item.oldValue ? String(item.oldValue) : "—"}
+            </Text>
+          </View>
+
+          <View
+            style={{
+              height: 1,
+              backgroundColor: colors.border,
+              marginBottom: SPACING.md,
+            }}
+          />
+
+          <View>
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.label.fontSize,
+                fontWeight: TYPOGRAPHY.label.fontWeight,
+                color: colors.muted,
+                marginBottom: SPACING.xs,
+              }}
+            >
+              New Value
+            </Text>
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.body.fontSize,
+                fontWeight: "500",
+                color: colors.foreground,
+                fontFamily: "Courier New",
+              }}
+            >
+              {String(item.newValue)}
+            </Text>
+          </View>
+        </View>
+
+        {/* Footer: Author + Timestamp */}
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Text
+            style={{
+              fontSize: TYPOGRAPHY.meta.fontSize,
+              fontWeight: TYPOGRAPHY.meta.fontWeight,
+              color: colors.muted,
+            }}
+          >
+            {item.author}
+          </Text>
+          <Text
+            style={{
+              fontSize: TYPOGRAPHY.meta.fontSize,
+              fontWeight: TYPOGRAPHY.meta.fontWeight,
+              color: colors.muted,
+            }}
+          >
+            {new Date(item.timestamp).toLocaleString()}
+          </Text>
         </View>
       </View>
+    </View>
+  );
 
-      <View className="mb-3 p-3 bg-background rounded">
-        <Text className="text-xs text-muted mb-1">Old Value</Text>
-        <Text className="text-xs font-mono text-foreground mb-2">
-          {item.oldValue ? String(item.oldValue) : "—"}
-        </Text>
-        <Text className="text-xs text-muted mb-1">New Value</Text>
-        <Text className="text-xs font-mono text-foreground">
-          {String(item.newValue)}
-        </Text>
-      </View>
-
-      <View className="flex-row items-center justify-between">
-        <Text className="text-xs text-muted">{item.author}</Text>
-        <Text className="text-xs text-muted">
-          {new Date(item.timestamp).toLocaleString()}
-        </Text>
-      </View>
-    </Pressable>
+  const renderEmptyState = () => (
+    <View
+      style={{
+        flex: 1,
+        justifyContent: "center",
+        alignItems: "center",
+        paddingHorizontal: SCREEN_PADDING,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: TYPOGRAPHY.sectionHeader.fontSize,
+          fontWeight: TYPOGRAPHY.sectionHeader.fontWeight,
+          color: colors.foreground,
+          marginBottom: SPACING.md,
+          textAlign: "center",
+        }}
+      >
+        {searchQuery ? "No Audit Logs Found" : "No Changes Yet"}
+      </Text>
+      <Text
+        style={{
+          fontSize: TYPOGRAPHY.body.fontSize,
+          color: colors.muted,
+          textAlign: "center",
+          lineHeight: 20,
+        }}
+      >
+        {searchQuery
+          ? "Try adjusting your search"
+          : "Configuration changes will appear here"}
+      </Text>
+    </View>
   );
 
   return (
     <ScreenContainer className="flex-1 bg-background">
       {/* Header */}
-      <View className="px-4 pt-4 pb-4">
-        <Text className="text-3xl font-bold text-foreground mb-4">Audit Logs</Text>
-
-        {/* Search Input */}
-        <View
+      <View
+        style={{
+          paddingHorizontal: SCREEN_PADDING,
+          paddingTop: SPACING.lg,
+          paddingBottom: SPACING.md,
+        }}
+      >
+        <Text
           style={{
-            backgroundColor: colors.surface,
-            borderRadius: 8,
-            borderWidth: 1,
-            borderColor: colors.border,
-            paddingHorizontal: 12,
+            fontSize: TYPOGRAPHY.screenTitle.fontSize,
+            fontWeight: TYPOGRAPHY.screenTitle.fontWeight,
+            color: colors.foreground,
+            marginBottom: SPACING.lg,
           }}
         >
-          <TextInput
-            placeholder="Search by service, key, or author..."
-            placeholderTextColor={colors.muted}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            className="py-3 text-foreground"
-          />
-        </View>
+          Audit Log
+        </Text>
+
+        {/* Search Input */}
+        <TextInput
+          placeholder="Search by service, key, or author..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
       </View>
 
       {/* Error Message */}
       {state.error && (
-        <View className="mx-4 mb-4 p-3 bg-error rounded-lg">
-          <Text className="text-white text-sm">{state.error}</Text>
+        <View
+          style={{
+            marginHorizontal: SCREEN_PADDING,
+            marginBottom: SPACING.lg,
+            paddingHorizontal: SPACING.lg,
+            paddingVertical: SPACING.md,
+            backgroundColor: COLORS.errorLight,
+            borderRadius: RADIUS.md,
+            borderWidth: 1,
+            borderColor: COLORS.error,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: TYPOGRAPHY.body.fontSize,
+              color: COLORS.error,
+            }}
+          >
+            {state.error}
+          </Text>
         </View>
       )}
 
       {/* Audit Log List */}
       {state.loading && !refreshing ? (
-        <View className="flex-1 items-center justify-center">
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : filteredLogs.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-4">
-          <Text className="text-lg font-semibold text-foreground mb-2">No Audit Logs Found</Text>
-          <Text className="text-center text-muted">
-            {searchQuery ? "Try adjusting your search" : "No configuration changes yet"}
-          </Text>
-        </View>
+        renderEmptyState()
       ) : (
         <FlatList
           data={filteredLogs}
           renderItem={renderAuditItem}
           keyExtractor={(item) => item.id}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.primary}
+            />
           }
-          contentContainerStyle={{ paddingBottom: 20 }}
+          contentContainerStyle={{ paddingBottom: SPACING.xl }}
+          scrollIndicatorInsets={{ right: 1 }}
         />
       )}
     </ScreenContainer>

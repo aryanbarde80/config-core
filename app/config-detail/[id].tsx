@@ -1,5 +1,5 @@
 /**
- * Config Detail Screen - View full config details and version history
+ * Config Detail Screen - Redesigned with better visual hierarchy
  */
 
 import { useEffect, useState } from "react";
@@ -7,29 +7,16 @@ import {
   View,
   Text,
   ScrollView,
-  Pressable,
   ActivityIndicator,
   Alert,
-  Share,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
+import { Button } from "@/components/button";
 import { useConfig } from "@/lib/config-context";
 import { useColors } from "@/hooks/use-colors";
+import { SPACING, TYPOGRAPHY, SCREEN_PADDING, ENVIRONMENT_COLORS, RADIUS, SHADOWS } from "@/lib/design-tokens";
 import * as Haptics from "expo-haptics";
-// import * as Clipboard from "expo-clipboard"; // Will be added after clipboard package installation
-
-const ENV_COLORS: Record<string, string> = {
-  dev: "#3B82F6",
-  staging: "#F59E0B",
-  prod: "#EF4444",
-};
-
-const ENV_COLORS_CONFIGS: Record<string, string> = {
-  dev: "#3B82F6",
-  staging: "#F59E0B",
-  prod: "#EF4444",
-};
 
 export default function ConfigDetailScreen() {
   const router = useRouter();
@@ -46,14 +33,6 @@ export default function ConfigDetailScreen() {
 
   const config = state.selectedConfig;
 
-  const handleCopyValue = async () => {
-    if (config) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      // Clipboard functionality will be added after package installation
-      Alert.alert("Copied", "Value: " + String(config.value));
-    }
-  };
-
   const handleEdit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (config) {
@@ -66,7 +45,7 @@ export default function ConfigDetailScreen() {
 
   const handleDelete = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert("Delete Config", "Are you sure you want to delete this configuration?", [
+    Alert.alert("Delete Configuration", "This action cannot be undone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -75,6 +54,7 @@ export default function ConfigDetailScreen() {
           if (config) {
             try {
               await deleteConfig(config.id);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               router.back();
             } catch (error) {
               Alert.alert("Error", "Failed to delete configuration");
@@ -83,20 +63,6 @@ export default function ConfigDetailScreen() {
         },
       },
     ]);
-  };
-
-  const handleShare = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (config) {
-      try {
-        await Share.share({
-          message: `${config.service}/${config.key}: ${config.value}`,
-          title: "Share Config",
-        });
-      } catch (error) {
-        console.error("Share error:", error);
-      }
-    }
   };
 
   if (state.loading) {
@@ -110,153 +76,287 @@ export default function ConfigDetailScreen() {
   if (!config) {
     return (
       <ScreenContainer className="flex-1 items-center justify-center">
-        <Text className="text-lg text-muted">Config not found</Text>
+        <Text
+          style={{
+            fontSize: TYPOGRAPHY.body.fontSize,
+            color: colors.muted,
+          }}
+        >
+          Configuration not found
+        </Text>
       </ScreenContainer>
     );
   }
+
+  const accentColor = ENVIRONMENT_COLORS[config.env];
 
   return (
     <ScreenContainer className="flex-1 bg-background">
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Header */}
-        <View className="px-4 pt-4 pb-4 flex-row items-center justify-between">
-          <Pressable onPress={() => router.back()}>
-            <Text className="text-lg font-semibold text-primary">← Back</Text>
-          </Pressable>
-          <Text className="text-2xl font-bold text-foreground">Config Details</Text>
-          <View className="w-12" />
+        <View
+          style={{
+            paddingHorizontal: SCREEN_PADDING,
+            paddingTop: SPACING.lg,
+            paddingBottom: SPACING.md,
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Button
+            label="← Back"
+            onPress={() => router.back()}
+            variant="ghost"
+            size="sm"
+          />
+          <Text
+            style={{
+              fontSize: TYPOGRAPHY.screenTitle.fontSize,
+              fontWeight: TYPOGRAPHY.screenTitle.fontWeight,
+              color: colors.foreground,
+            }}
+          >
+            Details
+          </Text>
+          <View style={{ width: 60 }} />
         </View>
 
-        {/* Config Info Card */}
-        <View className="mx-4 mb-4 p-4 bg-surface rounded-lg border border-border">
-          <View className="flex-row items-center justify-between mb-3">
-            <Text className="text-lg font-bold text-foreground">{config.service}</Text>
+        {/* Main Config Card */}
+        <View
+          style={{
+            marginHorizontal: SCREEN_PADDING,
+            marginBottom: SPACING.xl,
+            borderRadius: RADIUS.md,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.border,
+            overflow: "hidden",
+            ...SHADOWS.card,
+          }}
+        >
+          {/* Accent Bar */}
+          <View
+            style={{
+              height: 4,
+              backgroundColor: accentColor,
+            }}
+          />
+
+          {/* Content */}
+          <View style={{ padding: SPACING.lg }}>
+            {/* Service & Environment */}
             <View
               style={{
-                backgroundColor: ENV_COLORS[config.env],
-                paddingHorizontal: 8,
-                paddingVertical: 4,
-                borderRadius: 6,
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: SPACING.lg,
               }}
             >
-              <Text className="text-xs font-semibold text-white">{config.env.toUpperCase()}</Text>
+              <Text
+                style={{
+                  fontSize: TYPOGRAPHY.cardTitle.fontSize,
+                  fontWeight: TYPOGRAPHY.cardTitle.fontWeight,
+                  color: colors.foreground,
+                  flex: 1,
+                }}
+              >
+                {config.service}
+              </Text>
+              <View
+                style={{
+                  backgroundColor: accentColor,
+                  paddingHorizontal: SPACING.md,
+                  paddingVertical: SPACING.xs,
+                  borderRadius: 999,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: TYPOGRAPHY.meta.fontSize,
+                    fontWeight: "600",
+                    color: "#ffffff",
+                  }}
+                >
+                  {config.env.toUpperCase()}
+                </Text>
+              </View>
             </View>
-          </View>
 
-          <View className="mb-3">
-            <Text className="text-xs text-muted mb-1">Key</Text>
-            <Text className="text-sm font-mono text-foreground">{config.key}</Text>
-          </View>
+            {/* Key */}
+            <View style={{ marginBottom: SPACING.lg }}>
+              <Text
+                style={{
+                  fontSize: TYPOGRAPHY.label.fontSize,
+                  fontWeight: TYPOGRAPHY.label.fontWeight,
+                  color: colors.muted,
+                  marginBottom: SPACING.xs,
+                }}
+              >
+                Key
+              </Text>
+              <Text
+                style={{
+                  fontSize: TYPOGRAPHY.body.fontSize,
+                  fontWeight: "500",
+                  color: colors.foreground,
+                  fontFamily: "Courier New",
+                }}
+              >
+                {config.key}
+              </Text>
+            </View>
 
-          <View className="mb-3">
-            <Text className="text-xs text-muted mb-1">Current Value (v{config.version})</Text>
-            <Text className="text-sm font-mono text-foreground bg-background p-2 rounded">
-              {typeof config.value === "string" ? config.value : JSON.stringify(config.value)}
-            </Text>
-          </View>
-
-          <View className="flex-row gap-2">
-            <Pressable
-              onPress={handleCopyValue}
-              style={({ pressed }) => ({
-                flex: 1,
-                backgroundColor: colors.primary,
-                paddingVertical: 10,
-                borderRadius: 8,
-                opacity: pressed ? 0.8 : 1,
-              })}
-            >
-              <Text className="text-center text-white font-semibold">Copy Value</Text>
-            </Pressable>
-            <Pressable
-              onPress={handleShare}
-              style={({ pressed }) => ({
-                flex: 1,
-                backgroundColor: colors.surface,
-                paddingVertical: 10,
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: colors.border,
-                opacity: pressed ? 0.8 : 1,
-              })}
-            >
-              <Text className="text-center text-foreground font-semibold">Share</Text>
-            </Pressable>
+            {/* Value */}
+            <View>
+              <Text
+                style={{
+                  fontSize: TYPOGRAPHY.label.fontSize,
+                  fontWeight: TYPOGRAPHY.label.fontWeight,
+                  color: colors.muted,
+                  marginBottom: SPACING.xs,
+                }}
+              >
+                Current Value (v{config.version})
+              </Text>
+              <View
+                style={{
+                  backgroundColor: colors.background,
+                  borderRadius: RADIUS.sm,
+                  padding: SPACING.md,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: TYPOGRAPHY.body.fontSize,
+                    fontWeight: "500",
+                    color: colors.foreground,
+                    fontFamily: "Courier New",
+                  }}
+                >
+                  {typeof config.value === "string"
+                    ? config.value
+                    : JSON.stringify(config.value)}
+                </Text>
+              </View>
+            </View>
           </View>
         </View>
 
-        {/* Metadata */}
-        <View className="mx-4 mb-4 p-4 bg-surface rounded-lg border border-border">
-          <Text className="text-xs text-muted mb-2">Created</Text>
-          <Text className="text-sm text-foreground mb-4">
+        {/* Metadata Card */}
+        <View
+          style={{
+            marginHorizontal: SCREEN_PADDING,
+            marginBottom: SPACING.xl,
+            borderRadius: RADIUS.md,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.border,
+            padding: SPACING.lg,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: TYPOGRAPHY.label.fontSize,
+              fontWeight: TYPOGRAPHY.label.fontWeight,
+              color: colors.muted,
+              marginBottom: SPACING.sm,
+            }}
+          >
+            Created
+          </Text>
+          <Text
+            style={{
+              fontSize: TYPOGRAPHY.body.fontSize,
+              color: colors.foreground,
+              marginBottom: SPACING.lg,
+            }}
+          >
             {new Date(config.createdAt).toLocaleString()}
           </Text>
-          <Text className="text-xs text-muted mb-2">Last Updated</Text>
-          <Text className="text-sm text-foreground">
+
+          <Text
+            style={{
+              fontSize: TYPOGRAPHY.label.fontSize,
+              fontWeight: TYPOGRAPHY.label.fontWeight,
+              color: colors.muted,
+              marginBottom: SPACING.sm,
+            }}
+          >
+            Last Updated
+          </Text>
+          <Text
+            style={{
+              fontSize: TYPOGRAPHY.body.fontSize,
+              color: colors.foreground,
+            }}
+          >
             {new Date(config.updatedAt).toLocaleString()}
           </Text>
         </View>
 
         {/* Action Buttons */}
-        <View className="mx-4 mb-4 gap-2">
-          <Pressable
+        <View
+          style={{
+            marginHorizontal: SCREEN_PADDING,
+            marginBottom: SPACING.xl,
+            gap: SPACING.md,
+          }}
+        >
+          <Button
+            label="Edit Configuration"
             onPress={handleEdit}
-            style={({ pressed }) => ({
-              backgroundColor: colors.primary,
-              paddingVertical: 12,
-              borderRadius: 8,
-              opacity: pressed ? 0.8 : 1,
-            })}
-          >
-            <Text className="text-center text-white font-semibold">Edit Config</Text>
-          </Pressable>
-          <Pressable
+            variant="primary"
+            size="lg"
+          />
+          <Button
+            label="Delete"
             onPress={handleDelete}
-            style={({ pressed }) => ({
-              backgroundColor: colors.error,
-              paddingVertical: 12,
-              borderRadius: 8,
-              opacity: pressed ? 0.8 : 1,
-            })}
-          >
-            <Text className="text-center text-white font-semibold">Delete Config</Text>
-          </Pressable>
+            variant="danger"
+            size="lg"
+          />
         </View>
 
-        {/* Version History Toggle */}
-        <View className="mx-4 mb-4">
-          <Pressable
+        {/* Version History Section */}
+        <View
+          style={{
+            marginHorizontal: SCREEN_PADDING,
+            marginBottom: SPACING.xl,
+          }}
+        >
+          <Button
+            label={showVersions ? "Hide Version History" : "Show Version History"}
             onPress={() => setShowVersions(!showVersions)}
-            style={({ pressed }) => ({
-              backgroundColor: colors.surface,
-              paddingVertical: 12,
-              paddingHorizontal: 16,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: colors.border,
-              opacity: pressed ? 0.8 : 1,
-            })}
-          >
-            <Text className="text-center text-foreground font-semibold">
-              {showVersions ? "Hide" : "Show"} Version History
-            </Text>
-          </Pressable>
-        </View>
+            variant="secondary"
+            size="lg"
+          />
 
-        {/* Version History */}
-        {showVersions && (
-          <View className="mx-4 mb-6">
-            <Text className="text-lg font-bold text-foreground mb-3">Version History</Text>
-            <Text className="text-sm text-muted mb-4">
-              Current version: {config.version} (Latest)
-            </Text>
-            <View className="bg-surface rounded-lg border border-border p-4">
-              <Text className="text-center text-muted">
-                Version history and rollback feature coming soon
+          {showVersions && (
+            <View
+              style={{
+                marginTop: SPACING.lg,
+                borderRadius: RADIUS.md,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.border,
+                padding: SPACING.lg,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: TYPOGRAPHY.body.fontSize,
+                  color: colors.muted,
+                  textAlign: "center",
+              }}
+              >
+                Version history and rollback features coming soon
               </Text>
             </View>
-          </View>
-        )}
+          )}
+        </View>
       </ScrollView>
     </ScreenContainer>
   );
