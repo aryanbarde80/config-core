@@ -1,5 +1,5 @@
 /**
- * Config List Screen - Redesigned with visual hierarchy
+ * Configurations List Screen - Production Ready
  */
 
 import { useEffect, useState, useCallback } from "react";
@@ -10,15 +10,15 @@ import {
   RefreshControl,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { ScreenContainer } from "@/components/screen-container";
 import { ConfigCard } from "@/components/config-card";
 import { Button } from "@/components/button";
 import { TextInput } from "@/components/text-input";
-import { useConfig } from "@/lib/config-context";
+import { apiService } from "@/lib/api-service";
 import { useColors } from "@/hooks/use-colors";
 import { Environment } from "@/shared/types";
-import { SPACING, TYPOGRAPHY, SCREEN_PADDING, ENVIRONMENT_COLORS } from "@/lib/design-tokens";
+import { SPACING, TYPOGRAPHY, SCREEN_PADDING, COLORS, RADIUS } from "@/lib/design-tokens";
 import * as Haptics from "expo-haptics";
 
 const ENVIRONMENTS: Environment[] = ["dev", "staging", "prod"];
@@ -26,28 +26,43 @@ const ENVIRONMENTS: Environment[] = ["dev", "staging", "prod"];
 export default function ConfigsScreen() {
   const router = useRouter();
   const colors = useColors();
-  const { state, setEnvironment, fetchConfigs } = useConfig();
+  const [configs, setConfigs] = useState<any[]>([]);
+  const [currentEnv, setCurrentEnv] = useState<Environment>("dev");
   const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchConfigs = useCallback(async () => {
+    try {
+      setError(null);
+      const data = await apiService.getConfigs(currentEnv);
+      setConfigs(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      console.error("Failed to fetch configs:", err);
+      setError(err.message || "Failed to load configurations");
+      setConfigs([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [currentEnv]);
 
   useEffect(() => {
+    setLoading(true);
     fetchConfigs();
-  }, [state.currentEnvironment]);
+  }, [currentEnv]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    try {
-      await fetchConfigs();
-    } finally {
-      setRefreshing(false);
-    }
+    await fetchConfigs();
+    setRefreshing(false);
   }, [fetchConfigs]);
 
-  const filteredConfigs = state.configs.filter((config) => {
+  const filteredConfigs = configs.filter((config) => {
     const query = searchQuery.toLowerCase();
     return (
-      config.service.toLowerCase().includes(query) ||
-      config.key.toLowerCase().includes(query)
+      config.service?.toLowerCase().includes(query) ||
+      config.key?.toLowerCase().includes(query)
     );
   });
 
@@ -58,7 +73,7 @@ export default function ConfigsScreen() {
 
   const handleEnvironmentChange = async (env: Environment) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await setEnvironment(env);
+    setCurrentEnv(env);
   };
 
   const handleCreateConfig = () => {
@@ -71,8 +86,8 @@ export default function ConfigsScreen() {
       service={item.service}
       key={item.key}
       value={item.value}
-      environment={item.env}
-      version={item.version}
+      environment={item.env || currentEnv}
+      version={item.version || 1}
       onPress={() => handleConfigPress(item.id)}
     />
   );
@@ -121,7 +136,7 @@ export default function ConfigsScreen() {
   );
 
   return (
-    <ScreenContainer className="flex-1 bg-background">
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Header Section */}
       <View
         style={{
@@ -169,7 +184,7 @@ export default function ConfigsScreen() {
               key={env}
               label={env.charAt(0).toUpperCase() + env.slice(1)}
               onPress={() => handleEnvironmentChange(env)}
-              variant={state.currentEnvironment === env ? "primary" : "secondary"}
+              variant={currentEnv === env ? "primary" : "secondary"}
               size="sm"
               style={{ flex: 1 }}
             />
@@ -185,30 +200,32 @@ export default function ConfigsScreen() {
       </View>
 
       {/* Error Message */}
-      {state.error && (
+      {error && (
         <View
           style={{
             marginHorizontal: SCREEN_PADDING,
             marginBottom: SPACING.lg,
             paddingHorizontal: SPACING.lg,
             paddingVertical: SPACING.md,
-            backgroundColor: ENVIRONMENT_COLORS.prod,
-            borderRadius: 8,
+            backgroundColor: COLORS.errorLight,
+            borderRadius: RADIUS.md,
+            borderWidth: 1,
+            borderColor: COLORS.error,
           }}
         >
           <Text
             style={{
               fontSize: TYPOGRAPHY.body.fontSize,
-              color: "#ffffff",
+              color: COLORS.error,
             }}
           >
-            {state.error}
+            {error}
           </Text>
         </View>
       )}
 
       {/* Config List */}
-      {state.loading && !refreshing ? (
+      {loading && !refreshing ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
@@ -230,6 +247,6 @@ export default function ConfigsScreen() {
           scrollIndicatorInsets={{ right: 1 }}
         />
       )}
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

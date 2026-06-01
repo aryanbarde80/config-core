@@ -1,28 +1,102 @@
-import { COOKIE_NAME } from "../shared/const.js";
-import { getSessionCookieOptions } from "./_core/cookies";
-import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+/**
+ * tRPC API Routes for Config Management System
+ */
+
+import { z } from "zod";
+import { router, publicProcedure } from "./_core/trpc";
+import * as db from "./db";
 
 export const appRouter = router({
-  // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
-  system: systemRouter,
+  // Health check
+  health: publicProcedure.query(() => ({ status: "ok" })),
+
+  // Auth endpoints (placeholder)
   auth: router({
-    me: publicProcedure.query((opts) => opts.ctx.user),
-    logout: publicProcedure.mutation(({ ctx }) => {
-      const cookieOptions = getSessionCookieOptions(ctx.req);
-      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return {
-        success: true,
-      } as const;
+    logout: publicProcedure.mutation(async ({ ctx }) => {
+      // Placeholder for logout - would clear session in real app
+      return { success: true };
     }),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  // Config endpoints
+  configs: router({
+    list: publicProcedure
+      .input(z.object({ env: z.string().default("dev") }))
+      .query(({ input }) => {
+        return db.getConfigs(input.env);
+      }),
+
+    getById: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(({ input }) => {
+        return db.getConfigById(input.id);
+      }),
+
+    create: publicProcedure
+      .input(
+        z.object({
+          service: z.string().min(1),
+          key: z.string().min(1),
+          env: z.enum(["dev", "staging", "prod"]),
+          value: z.any(),
+        })
+      )
+      .mutation(({ input }) => {
+        return db.createConfig(input);
+      }),
+
+    update: publicProcedure
+      .input(
+        z.object({
+          id: z.number(),
+          value: z.any(),
+          reason: z.string().optional(),
+        })
+      )
+      .mutation(({ input }) => {
+        return db.updateConfig(input.id, {
+          value: input.value,
+          reason: input.reason,
+        });
+      }),
+
+    delete: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(({ input }) => {
+        return db.deleteConfig(input.id);
+      }),
+  }),
+
+  // Version endpoints
+  versions: router({
+    list: publicProcedure
+      .input(z.object({ configId: z.number() }))
+      .query(({ input }) => {
+        return db.getVersions(input.configId);
+      }),
+
+    rollback: publicProcedure
+      .input(z.object({ configId: z.number(), version: z.number() }))
+      .mutation(({ input }) => {
+        return db.rollbackToVersion(input.configId, input.version);
+      }),
+  }),
+
+  // Audit log endpoints
+  auditLogs: router({
+    list: publicProcedure
+      .input(z.object({ env: z.string().default("dev") }))
+      .query(({ input }) => {
+        return db.getAuditLogs(input.env);
+      }),
+
+    getByConfig: publicProcedure
+      .input(z.object({ configId: z.number() }))
+      .query(({ input }) => {
+        return db.getConfigAuditLogs(input.configId);
+      }),
+  }),
 });
 
+// Export types for client
 export type AppRouter = typeof appRouter;

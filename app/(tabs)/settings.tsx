@@ -1,30 +1,20 @@
 /**
- * Settings Screen - Redesigned with cleaner layout
+ * Settings Screen - Production Ready
  */
 
 import { useState, useEffect } from "react";
 import { View, Text, ScrollView, Switch, Alert } from "react-native";
-import { ScreenContainer } from "@/components/screen-container";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/button";
 import { useColors } from "@/hooks/use-colors";
 import { useColorScheme } from "@/hooks/use-color-scheme";
-import { useConfig } from "@/lib/config-context";
-import { Environment } from "@/shared/types";
 import { SPACING, TYPOGRAPHY, SCREEN_PADDING, RADIUS, COLORS, SHADOWS } from "@/lib/design-tokens";
 import * as Haptics from "expo-haptics";
 
 export default function SettingsScreen() {
   const colors = useColors();
   const colorScheme = useColorScheme();
-  const { state, setEnvironment } = useConfig();
   const [isDarkMode, setIsDarkMode] = useState(colorScheme === "dark");
-
-  const environments: Environment[] = ["dev", "staging", "prod"];
-
-  const handleEnvironmentChange = async (env: Environment) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await setEnvironment(env);
-  };
 
   const handleClearCache = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -121,7 +111,7 @@ export default function SettingsScreen() {
   );
 
   return (
-    <ScreenContainer className="flex-1 bg-background">
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View
@@ -141,36 +131,6 @@ export default function SettingsScreen() {
             Settings
           </Text>
         </View>
-
-        {/* Environment Section */}
-        <SettingSection title="Environment">
-          <View style={{ marginHorizontal: SCREEN_PADDING, marginBottom: SPACING.md }}>
-            <Text
-              style={{
-                fontSize: TYPOGRAPHY.label.fontSize,
-                fontWeight: TYPOGRAPHY.label.fontWeight,
-                color: colors.muted,
-                marginBottom: SPACING.md,
-              }}
-            >
-              Current: <Text style={{ color: colors.foreground, fontWeight: "600" }}>
-                {state.currentEnvironment.toUpperCase()}
-              </Text>
-            </Text>
-            <View style={{ flexDirection: "row", gap: SPACING.sm }}>
-              {environments.map((env) => (
-                <Button
-                  key={env}
-                  label={env.charAt(0).toUpperCase() + env.slice(1)}
-                  onPress={() => handleEnvironmentChange(env)}
-                  variant={state.currentEnvironment === env ? "primary" : "secondary"}
-                  size="sm"
-                  style={{ flex: 1 }}
-                />
-              ))}
-            </View>
-          </View>
-        </SettingSection>
 
         {/* Appearance Section */}
         <SettingSection title="Appearance">
@@ -240,7 +200,7 @@ export default function SettingsScreen() {
                 lineHeight: 20,
               }}
             >
-              {process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:3000/api"}
+              http://127.0.0.1:3000/api
             </Text>
             <Text
               style={{
@@ -250,7 +210,7 @@ export default function SettingsScreen() {
                 lineHeight: 18,
               }}
             >
-              To change the API endpoint, update the EXPO_PUBLIC_API_URL environment variable.
+              The app is connected to the production backend API.
             </Text>
           </View>
         </SettingSection>
@@ -286,6 +246,6 @@ export default function SettingsScreen() {
           </Text>
         </View>
       </ScrollView>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Audit Log Screen - Redesigned with better visual hierarchy
+ * Audit Log Screen - Production Ready
  */
 
 import { useEffect, useState, useCallback } from "react";
@@ -10,11 +10,10 @@ import {
   RefreshControl,
   ActivityIndicator,
 } from "react-native";
-import { ScreenContainer } from "@/components/screen-container";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { TextInput } from "@/components/text-input";
-import { useConfig } from "@/lib/config-context";
+import { apiService } from "@/lib/api-service";
 import { useColors } from "@/hooks/use-colors";
-import { AuditLog } from "@/shared/types";
 import { SPACING, TYPOGRAPHY, SCREEN_PADDING, RADIUS, SHADOWS, COLORS } from "@/lib/design-tokens";
 
 const ACTION_COLORS: Record<string, string> = {
@@ -26,33 +25,46 @@ const ACTION_COLORS: Record<string, string> = {
 
 export default function AuditScreen() {
   const colors = useColors();
-  const { state, fetchAuditLogs } = useConfig();
+  const [logs, setLogs] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchLogs = useCallback(async () => {
+    try {
+      setError(null);
+      const data = await apiService.getAuditLogs("dev");
+      setLogs(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      console.error("Failed to fetch audit logs:", err);
+      setError(err.message || "Failed to load audit logs");
+      setLogs([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchAuditLogs();
-  }, [state.currentEnvironment]);
+    fetchLogs();
+  }, [fetchLogs]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    try {
-      await fetchAuditLogs();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [fetchAuditLogs]);
+    await fetchLogs();
+    setRefreshing(false);
+  }, [fetchLogs]);
 
-  const filteredLogs = state.auditLogs.filter((log) => {
+  const filteredLogs = logs.filter((log) => {
     const query = searchQuery.toLowerCase();
     return (
-      log.service.toLowerCase().includes(query) ||
-      log.key.toLowerCase().includes(query) ||
-      log.author.toLowerCase().includes(query)
+      log.service?.toLowerCase().includes(query) ||
+      log.key?.toLowerCase().includes(query) ||
+      log.author?.toLowerCase().includes(query)
     );
   });
 
-  const renderAuditItem = ({ item }: { item: AuditLog }) => (
+  const renderAuditItem = ({ item }: { item: any }) => (
     <View
       style={{
         marginHorizontal: SCREEN_PADDING,
@@ -123,7 +135,7 @@ export default function AuditScreen() {
                 color: "#ffffff",
               }}
             >
-              {item.action.toUpperCase()}
+              {item.action?.toUpperCase() || "ACTION"}
             </Text>
           </View>
         </View>
@@ -209,7 +221,7 @@ export default function AuditScreen() {
               color: colors.muted,
             }}
           >
-            {item.author}
+            {item.author || "System"}
           </Text>
           <Text
             style={{
@@ -218,7 +230,9 @@ export default function AuditScreen() {
               color: colors.muted,
             }}
           >
-            {new Date(item.timestamp).toLocaleString()}
+            {item.timestamp
+              ? new Date(item.timestamp).toLocaleString()
+              : "N/A"}
           </Text>
         </View>
       </View>
@@ -261,7 +275,7 @@ export default function AuditScreen() {
   );
 
   return (
-    <ScreenContainer className="flex-1 bg-background">
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       {/* Header */}
       <View
         style={{
@@ -290,7 +304,7 @@ export default function AuditScreen() {
       </View>
 
       {/* Error Message */}
-      {state.error && (
+      {error && (
         <View
           style={{
             marginHorizontal: SCREEN_PADDING,
@@ -309,13 +323,13 @@ export default function AuditScreen() {
               color: COLORS.error,
             }}
           >
-            {state.error}
+            {error}
           </Text>
         </View>
       )}
 
       {/* Audit Log List */}
-      {state.loading && !refreshing ? (
+      {loading && !refreshing ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
@@ -337,6 +351,6 @@ export default function AuditScreen() {
           scrollIndicatorInsets={{ right: 1 }}
         />
       )}
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

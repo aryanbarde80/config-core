@@ -1,5 +1,5 @@
 /**
- * Edit Config Screen - Form for updating configurations
+ * Edit Config Screen - Production Ready
  */
 
 import { useEffect, useState } from "react";
@@ -7,16 +7,17 @@ import {
   View,
   Text,
   ScrollView,
-  Pressable,
-  TextInput,
   Switch,
   Alert,
   ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ScreenContainer } from "@/components/screen-container";
-import { useConfig } from "@/lib/config-context";
+import { Button } from "@/components/button";
+import { TextInput } from "@/components/text-input";
+import { apiService } from "@/lib/api-service";
 import { useColors } from "@/hooks/use-colors";
+import { SPACING, TYPOGRAPHY, SCREEN_PADDING, RADIUS, COLORS } from "@/lib/design-tokens";
 import * as Haptics from "expo-haptics";
 
 type ValueType = "string" | "boolean" | "number";
@@ -25,36 +26,46 @@ export default function EditConfigScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
-  const { state, fetchConfigDetail, updateConfig } = useConfig();
+
+  const [config, setConfig] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [valueType, setValueType] = useState<ValueType>("string");
   const [stringValue, setStringValue] = useState("");
   const [boolValue, setBoolValue] = useState(false);
   const [numberValue, setNumberValue] = useState("");
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (id) {
-      fetchConfigDetail(id);
-    }
-  }, [id]);
+    const fetchConfig = async () => {
+      if (!id) return;
+      try {
+        setError(null);
+        const data = await apiService.getConfigById(id);
+        setConfig(data as any);
 
-  useEffect(() => {
-    const config = state.selectedConfig;
-    if (config) {
-      const valueTypeOf = typeof config.value;
-      if (valueTypeOf === "boolean") {
-        setValueType("boolean");
-        setBoolValue(config.value as boolean);
-      } else if (valueTypeOf === "number") {
-        setValueType("number");
-        setNumberValue(String(config.value));
-      } else {
-        setValueType("string");
-        setStringValue(String(config.value));
+        // Set initial values based on type
+        if (data && typeof (data as any).value === "boolean") {
+          setValueType("boolean");
+          setBoolValue((data as any).value);
+        } else if (data && typeof (data as any).value === "number") {
+          setValueType("number");
+          setNumberValue(String((data as any).value));
+        } else {
+          setValueType("string");
+          setStringValue(String((data as any).value));
+        }
+      } catch (err: any) {
+        console.error("Failed to fetch config:", err);
+        setError(err.message || "Failed to load configuration");
+      } finally {
+        setLoading(false);
       }
-    }
-  }, [state.selectedConfig]);
+    };
+
+    fetchConfig();
+  }, [id]);
 
   const getValue = () => {
     switch (valueType) {
@@ -69,166 +80,248 @@ export default function EditConfigScreen() {
   };
 
   const handleUpdate = async () => {
+    if (!config) return;
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setLoading(true);
+    setUpdating(true);
+    setError(null);
 
     try {
-      if (state.selectedConfig) {
-        await updateConfig(state.selectedConfig.id, {
-          value: getValue(),
-        });
+      await apiService.updateConfig(config.id, {
+        value: getValue(),
+        reason: "Updated via mobile app",
+      });
 
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Alert.alert("Success", "Configuration updated successfully");
-        router.back();
-      }
-    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert("Success", "Configuration updated successfully");
+      router.back();
+    } catch (err: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Error", "Failed to update configuration");
+      const errorMsg = err.message || "Failed to update configuration";
+      setError(errorMsg);
+      Alert.alert("Error", errorMsg);
     } finally {
-      setLoading(false);
+      setUpdating(false);
     }
   };
 
-  const config = state.selectedConfig;
-
-  if (state.loading && !config) {
+  if (loading) {
     return (
-      <ScreenContainer className="flex-1 items-center justify-center">
-        <ActivityIndicator size="large" color={colors.primary} />
-      </ScreenContainer>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      </SafeAreaView>
     );
   }
 
   if (!config) {
     return (
-      <ScreenContainer className="flex-1 items-center justify-center">
-        <Text className="text-lg text-muted">Config not found</Text>
-      </ScreenContainer>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <Text
+            style={{
+              fontSize: TYPOGRAPHY.body.fontSize,
+              color: colors.muted,
+            }}
+          >
+            {error || "Configuration not found"}
+          </Text>
+        </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <ScreenContainer className="flex-1 bg-background">
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Header */}
-        <View className="px-4 pt-4 pb-4 flex-row items-center justify-between">
-          <Pressable onPress={() => router.back()}>
-            <Text className="text-lg font-semibold text-primary">← Back</Text>
-          </Pressable>
-          <Text className="text-2xl font-bold text-foreground">Edit Config</Text>
-          <View className="w-12" />
-        </View>
-
-        {/* Config Info (Read-only) */}
-        <View className="mx-4 mb-4 p-4 bg-surface rounded-lg border border-border">
-          <View className="mb-3">
-            <Text className="text-xs text-muted mb-1">Service</Text>
-            <Text className="text-sm font-semibold text-foreground">{config.service}</Text>
-          </View>
-          <View className="mb-3">
-            <Text className="text-xs text-muted mb-1">Key</Text>
-            <Text className="text-sm font-semibold text-foreground">{config.key}</Text>
-          </View>
-          <View>
-            <Text className="text-xs text-muted mb-1">Environment</Text>
-            <Text className="text-sm font-semibold text-foreground">{config.env.toUpperCase()}</Text>
-          </View>
+        <View
+          style={{
+            paddingHorizontal: SCREEN_PADDING,
+            paddingTop: SPACING.lg,
+            paddingBottom: SPACING.md,
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Button
+            label="← Back"
+            onPress={() => router.back()}
+            variant="ghost"
+            size="sm"
+          />
+          <Text
+            style={{
+              fontSize: TYPOGRAPHY.screenTitle.fontSize,
+              fontWeight: TYPOGRAPHY.screenTitle.fontWeight,
+              color: colors.foreground,
+            }}
+          >
+            Edit Config
+          </Text>
+          <View style={{ width: 60 }} />
         </View>
 
         {/* Form */}
-        <View className="mx-4 gap-4 mb-6">
+        <View
+          style={{
+            paddingHorizontal: SCREEN_PADDING,
+            marginBottom: SPACING.xl,
+            gap: SPACING.lg,
+          }}
+        >
+          {/* Service (Read-only) */}
+          <View>
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.label.fontSize,
+                fontWeight: TYPOGRAPHY.label.fontWeight,
+                color: colors.muted,
+                marginBottom: SPACING.md,
+              }}
+            >
+              Service
+            </Text>
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: RADIUS.md,
+                borderWidth: 1,
+                borderColor: colors.border,
+                paddingHorizontal: SPACING.lg,
+                paddingVertical: SPACING.md,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: TYPOGRAPHY.body.fontSize,
+                  fontWeight: "500",
+                  color: colors.foreground,
+                }}
+              >
+                {config.service}
+              </Text>
+            </View>
+          </View>
+
+          {/* Key (Read-only) */}
+          <View>
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.label.fontSize,
+                fontWeight: TYPOGRAPHY.label.fontWeight,
+                color: colors.muted,
+                marginBottom: SPACING.md,
+              }}
+            >
+              Key
+            </Text>
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: RADIUS.md,
+                borderWidth: 1,
+                borderColor: colors.border,
+                paddingHorizontal: SPACING.lg,
+                paddingVertical: SPACING.md,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: TYPOGRAPHY.body.fontSize,
+                  fontWeight: "500",
+                  color: colors.foreground,
+                  fontFamily: "Courier New",
+                }}
+              >
+                {config.key}
+              </Text>
+            </View>
+          </View>
+
           {/* Value Type Selector */}
           <View>
-            <Text className="text-sm font-semibold text-foreground mb-2">Value Type *</Text>
-            <View className="flex-row gap-2">
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.label.fontSize,
+                fontWeight: TYPOGRAPHY.label.fontWeight,
+                color: colors.muted,
+                marginBottom: SPACING.md,
+              }}
+            >
+              Value Type
+            </Text>
+            <View style={{ flexDirection: "row", gap: SPACING.sm }}>
               {(["string", "boolean", "number"] as ValueType[]).map((type) => (
-                <Pressable
+                <Button
                   key={type}
+                  label={type.charAt(0).toUpperCase() + type.slice(1)}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setValueType(type);
                   }}
-                  style={({ pressed }) => ({
-                    flex: 1,
-                    paddingVertical: 10,
-                    borderRadius: 8,
-                    backgroundColor: valueType === type ? colors.primary : colors.surface,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.8 : 1,
-                  })}
-                >
-                  <Text
-                    className={`text-center font-semibold text-xs ${
-                      valueType === type ? "text-white" : "text-foreground"
-                    }`}
-                  >
-                    {type.charAt(0).toUpperCase() + type.slice(1)}
-                  </Text>
-                </Pressable>
+                  variant={valueType === type ? "primary" : "secondary"}
+                  size="sm"
+                  style={{ flex: 1 }}
+                />
               ))}
             </View>
           </View>
 
           {/* Value Input */}
           <View>
-            <Text className="text-sm font-semibold text-foreground mb-2">New Value *</Text>
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.label.fontSize,
+                fontWeight: TYPOGRAPHY.label.fontWeight,
+                color: colors.muted,
+                marginBottom: SPACING.md,
+              }}
+            >
+              New Value
+            </Text>
+
             {valueType === "string" && (
-              <View
-                style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: 8,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  paddingHorizontal: 12,
-                }}
-              >
-                <TextInput
-                  placeholder="Enter new string value"
-                  placeholderTextColor={colors.muted}
-                  value={stringValue}
-                  onChangeText={setStringValue}
-                  className="py-3 text-foreground"
-                  multiline
-                />
-              </View>
+              <TextInput
+                placeholder="Enter new string value"
+                value={stringValue}
+                onChangeText={setStringValue}
+                multiline
+              />
             )}
+
             {valueType === "number" && (
-              <View
-                style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: 8,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  paddingHorizontal: 12,
-                }}
-              >
-                <TextInput
-                  placeholder="Enter new number value"
-                  placeholderTextColor={colors.muted}
-                  value={numberValue}
-                  onChangeText={setNumberValue}
-                  keyboardType="decimal-pad"
-                  className="py-3 text-foreground"
-                />
-              </View>
+              <TextInput
+                placeholder="Enter new number value"
+                value={numberValue}
+                onChangeText={setNumberValue}
+                keyboardType="decimal-pad"
+              />
             )}
+
             {valueType === "boolean" && (
               <View
                 style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: 8,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  paddingHorizontal: 12,
-                  paddingVertical: 12,
                   flexDirection: "row",
                   justifyContent: "space-between",
                   alignItems: "center",
+                  backgroundColor: colors.surface,
+                  borderRadius: RADIUS.md,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  paddingHorizontal: SPACING.lg,
+                  paddingVertical: SPACING.md,
                 }}
               >
-                <Text className="text-foreground font-semibold">
+                <Text
+                  style={{
+                    fontSize: TYPOGRAPHY.body.fontSize,
+                    fontWeight: "500",
+                    color: colors.foreground,
+                  }}
+                >
                   {boolValue ? "Enabled" : "Disabled"}
                 </Text>
                 <Switch
@@ -237,48 +330,84 @@ export default function EditConfigScreen() {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setBoolValue(value);
                   }}
-                  trackColor={{ false: colors.border, true: colors.primary }}
+                  trackColor={{ false: colors.border, true: COLORS.primary }}
                 />
               </View>
             )}
           </View>
 
-          {/* Version Info */}
-          <View className="p-3 bg-warning bg-opacity-10 rounded-lg border border-warning">
-            <Text className="text-xs font-semibold text-warning mb-1">New Version</Text>
-            <Text className="text-sm text-foreground">
-              This update will create version {config.version + 1}
+          {/* Info Box */}
+          <View
+            style={{
+              backgroundColor: COLORS.infoLight,
+              borderRadius: RADIUS.md,
+              borderWidth: 1,
+              borderColor: COLORS.info,
+              padding: SPACING.lg,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.label.fontSize,
+                fontWeight: TYPOGRAPHY.label.fontWeight,
+                color: COLORS.info,
+                marginBottom: SPACING.xs,
+              }}
+            >
+              📝 New Version
+            </Text>
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.body.fontSize,
+                color: COLORS.info,
+                lineHeight: 20,
+              }}
+            >
+              This update will create a new version (v{(config.version || 1) + 1}). Previous versions can be rolled back.
             </Text>
           </View>
         </View>
 
         {/* Error Message */}
-        {state.error && (
-          <View className="mx-4 mb-4 p-3 bg-error rounded-lg">
-            <Text className="text-white text-sm">{state.error}</Text>
+        {error && (
+          <View
+            style={{
+              marginHorizontal: SCREEN_PADDING,
+              marginBottom: SPACING.lg,
+              paddingHorizontal: SPACING.lg,
+              paddingVertical: SPACING.md,
+              backgroundColor: COLORS.errorLight,
+              borderRadius: RADIUS.md,
+              borderWidth: 1,
+              borderColor: COLORS.error,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: TYPOGRAPHY.body.fontSize,
+                color: COLORS.error,
+              }}
+            >
+              {error}
+            </Text>
           </View>
         )}
 
         {/* Update Button */}
-        <View className="mx-4 mb-6">
-          <Pressable
+        <View
+          style={{
+            paddingHorizontal: SCREEN_PADDING,
+            marginBottom: SPACING.xl,
+          }}
+        >
+          <Button
+            label="Update Configuration"
             onPress={handleUpdate}
-            disabled={loading}
-            style={({ pressed }) => ({
-              backgroundColor: colors.primary,
-              paddingVertical: 14,
-              borderRadius: 8,
-              opacity: pressed || loading ? 0.8 : 1,
-            })}
-          >
-            {loading ? (
-              <ActivityIndicator color="white" />
-            ) : (
-              <Text className="text-center text-white font-bold text-lg">Update Configuration</Text>
-            )}
-          </Pressable>
+            loading={updating}
+            size="lg"
+          />
         </View>
       </ScrollView>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }

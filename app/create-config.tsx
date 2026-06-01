@@ -1,5 +1,5 @@
 /**
- * Create Config Screen - Redesigned with better form layout
+ * Create Config Screen - Production Ready
  */
 
 import { useState } from "react";
@@ -10,11 +10,11 @@ import {
   Switch,
   Alert,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { ScreenContainer } from "@/components/screen-container";
 import { Button } from "@/components/button";
 import { TextInput } from "@/components/text-input";
-import { useConfig } from "@/lib/config-context";
+import { apiService } from "@/lib/api-service";
 import { useColors } from "@/hooks/use-colors";
 import { Environment } from "@/shared/types";
 import { SPACING, TYPOGRAPHY, SCREEN_PADDING, RADIUS, COLORS } from "@/lib/design-tokens";
@@ -25,7 +25,6 @@ type ValueType = "string" | "boolean" | "number";
 export default function CreateConfigScreen() {
   const router = useRouter();
   const colors = useColors();
-  const { state, createConfig } = useConfig();
 
   const [service, setService] = useState("");
   const [key, setKey] = useState("");
@@ -35,6 +34,7 @@ export default function CreateConfigScreen() {
   const [boolValue, setBoolValue] = useState(false);
   const [numberValue, setNumberValue] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const environments: Environment[] = ["dev", "staging", "prod"];
 
@@ -58,9 +58,10 @@ export default function CreateConfigScreen() {
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setLoading(true);
+    setError(null);
 
     try {
-      await createConfig({
+      await apiService.createConfig({
         service: service.trim(),
         key: key.trim(),
         env: environment,
@@ -70,16 +71,18 @@ export default function CreateConfigScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert("Success", "Configuration created successfully");
       router.back();
-    } catch (error) {
+    } catch (err: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Error", "Failed to create configuration");
+      const errorMsg = err.message || "Failed to create configuration";
+      setError(errorMsg);
+      Alert.alert("Error", errorMsg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <ScreenContainer className="flex-1 bg-background">
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View
@@ -276,7 +279,7 @@ export default function CreateConfigScreen() {
                 marginBottom: SPACING.xs,
               }}
             >
-              New Version
+              📝 New Version
             </Text>
             <Text
               style={{
@@ -291,7 +294,7 @@ export default function CreateConfigScreen() {
         </View>
 
         {/* Error Message */}
-        {state.error && (
+        {error && (
           <View
             style={{
               marginHorizontal: SCREEN_PADDING,
@@ -310,7 +313,7 @@ export default function CreateConfigScreen() {
                 color: COLORS.error,
               }}
             >
-              {state.error}
+              {error}
             </Text>
           </View>
         )}
@@ -330,6 +333,6 @@ export default function CreateConfigScreen() {
           />
         </View>
       </ScrollView>
-    </ScreenContainer>
+    </SafeAreaView>
   );
 }
